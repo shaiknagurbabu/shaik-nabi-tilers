@@ -1,21 +1,15 @@
-const $ = id => document.getElementById(id);
-const api = 'https://api.github.com/repos/shaiknagurbabu/shaik-nabi-tilers/contents/products.js';
-const prefix = 'const shopProducts = ';
-let credential = '';
-let revision = '';
-let products = [];
-
-async function request(method, body) {
-  const response = await fetch(api, {
-    method,
-    cache: 'no-store',
-    headers: { Authorization: 'Bearer ' + credential, Accept: 'application/vnd.github+json' },
-    body: body && JSON.stringify(body)
-  });
-  if (!response.ok) throw Error('GitHub returned ' + response.status + '. Check token access or reconnect to reload the latest products.');
-  return response.json();
+if(location.origin!=="https://shaik-nabi-admin.onrender.com"){
+  location.replace("https://shaik-nabi-admin.onrender.com/admin.html");
+}else{
+const $=id=>document.getElementById(id);
+let revision=0;
+let products=[];
+async function request(path,method='GET',data){
+  const response=await fetch(path,{method,headers:data?{'Content-Type':'application/json'}:{},body:data&&JSON.stringify(data)});
+  const result=await response.json();
+  if(!response.ok) throw Error(result.error||'Request failed.');
+  return result;
 }
-
 function selectProduct() {
   const item = products.find(product => product.id === $('existing').value);
   $('product').reset();
@@ -29,32 +23,45 @@ function refresh() {
   selectProduct();
 }
 
-$('login').addEventListener('submit', async event => {
-  event.preventDefault();
-  credential = $('token').value.trim();
-  $('token').value = '';
-  const button = $('login').querySelector('button');
-  button.disabled = true;
-  try {
-    const file = await request('GET');
-    const bytes = Uint8Array.from(atob(file.content), char => char.charCodeAt(0));
-    const source = new TextDecoder().decode(bytes).trim();
-    if (!source.startsWith(prefix) || !source.endsWith(';')) throw Error('The product file has an unexpected format.');
-    products = JSON.parse(source.slice(prefix.length, -1));
-    revision = file.sha;
-    refresh();
-    $('editor').hidden = false;
-    $('login').hidden = true;
-    $('status').textContent = 'Connected to the shop repository.';
-  } catch (error) {
-    credential = '';
-    $('status').textContent = error.message;
-  } finally {
-    button.disabled = false;
+async function loadEditor(){
+  const current=await request('/api/products');
+  products=current.products;
+  revision=current.rev;
+  refresh();
+  $('editor').hidden=false;
+  $('login').hidden=true;
+  $('status').textContent='';
+}
+async function start(){
+  try{await loadEditor();}
+  catch{
+    try{
+      const state=await request('/api/setup');
+      $('setup').hidden=!state.setup;
+      if(state.setup){
+        $('password').autocomplete='new-password';
+        $('login').querySelector('button').textContent='Set Password and Sign In';
+      }
+    }catch(error){$('status').textContent=error.message;}
   }
+}
+$('login').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const button=$('login').querySelector('button');
+  button.disabled=true;
+  try{
+    await request('/api/login','POST',{username:$('username').value.trim(),password:$('password').value,setupCode:$('setup-code').value.trim()});
+    $('login').reset();
+    await loadEditor();
+  }catch(error){$('status').textContent=error.message;}
+  finally{button.disabled=false;}
 });
+start();
 $('existing').addEventListener('change', selectProduct);
-$('disconnect').addEventListener('click', () => location.reload());
+$('disconnect').addEventListener('click', async () => {
+  try { await request('/api/logout','POST',{}); location.reload(); }
+  catch (error) { $('status').textContent=error.message; }
+});
 
 async function preparePhoto(file) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10000000) {
@@ -71,15 +78,13 @@ async function preparePhoto(file) {
 }
 
 async function publish(next) {
-  const bytes = new TextEncoder().encode(prefix + JSON.stringify(next, null, 2) + ';\n');
-  if (bytes.length > 900000) throw Error('The catalogue photo limit was reached. Remove an old product before adding another.');
-  let binary = '';
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  const result = await request('PUT', { message: 'Update shop products', sha: revision, branch: 'main', content: btoa(binary) });
-  revision = result.content.sha;
-  products = next;
+  const data={products:next,rev:revision};
+  if(new TextEncoder().encode(JSON.stringify(data)).length>900000) throw Error('Photo limit reached. Use smaller photos or remove an old product.');
+  const result=await request('/api/products','PUT',data);
+  revision=result.rev;
+  products=next;
   refresh();
-  $('status').textContent = 'Saved to GitHub. Changes appear in the shop after Render finishes deploying.';
+  $('status').textContent = 'Product changes published. The storefront may take up to 30 seconds to refresh.';
 }
 
 async function run(action) {
@@ -117,3 +122,4 @@ $('remove').addEventListener('click', () => {
     run(() => publish(products.filter(item => item.id !== $('existing').value)));
   }
 });
+}
