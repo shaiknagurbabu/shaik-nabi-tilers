@@ -95,7 +95,7 @@ const featuredStyles = [
 ];
 
 const productPrices = new Map();
-for (const product of (globalThis.liveShopProducts ?? shopProducts)) {
+for (const product of shopProducts) {
   if (!Object.hasOwn(collectionData, product.category)) continue;
   Object.defineProperty(collectionData[product.category].styles, product.name, {
     value: product.description, enumerable: true, configurable: true, writable: true
