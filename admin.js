@@ -4,22 +4,50 @@ if(location.origin!=="https://shaik-nabi-admin.onrender.com"){
 const $=id=>document.getElementById(id);
 let revision=0;
 let products=[];
+let selectedId = '';
 async function request(path,method='GET',data){
   const response=await fetch(path,{method,headers:data?{'Content-Type':'application/json'}:{},body:data&&JSON.stringify(data)});
   const result=await response.json();
   if(!response.ok) throw Error(result.error||'Request failed.');
   return result;
 }
-function selectProduct() {
-  const item = products.find(product => product.id === $('existing').value);
+function selectProduct(item) {
+  selectedId = item?.id || '';
   $('product').reset();
-  $('remove').disabled = !item;
-  if (!item) return;
-  for (const key of ['name', 'category', 'price', 'description']) $(key).value = item[key];
+  $('product-title').textContent = item ? 'Edit product' : 'Add product';
+  $('save-product').textContent = item ? 'Save Changes' : 'Publish Product';
+  if (item) for (const key of ['name','category','price','description']) $(key).value = item[key];
 }
 
 function refresh() {
-  $('existing').replaceChildren(new Option('Add a new product', ''), ...products.map(item => new Option(item.name, item.id)));
+  $('empty-products').hidden = products.length !== 0;
+  $('product-list').replaceChildren(...products.map(item => {
+    const row = document.createElement('li');
+    const photo = document.createElement('img');
+    photo.src = item.photo;
+    photo.alt = '';
+    photo.loading = 'lazy';
+    const label = document.createElement('p');
+    label.textContent = item.name + ' · ' + new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(item.price);
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'button secondary';
+    edit.textContent = 'Edit';
+    edit.setAttribute('aria-label','Edit '+item.name);
+    edit.onclick = () => { selectProduct(item); $('name').focus(); };
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'button secondary';
+    remove.textContent = 'Delete';
+    remove.setAttribute('aria-label','Delete '+item.name);
+    remove.onclick = () => {
+      if (confirm('Delete '+item.name+' from the public shop?')) {
+        run(() => publish(products.filter(product => product.id !== item.id)));
+      }
+    };
+    row.append(photo,label,edit,remove);
+    return row;
+  }));
   selectProduct();
 }
 
@@ -57,7 +85,7 @@ $('login').addEventListener('submit',async event=>{
   finally{button.disabled=false;}
 });
 start();
-$('existing').addEventListener('change', selectProduct);
+$('new-product').addEventListener('click', () => { selectProduct(); $('name').focus(); });
 $('disconnect').addEventListener('click', async () => {
   try { await request('/api/logout','POST',{}); location.reload(); }
   catch (error) { $('status').textContent=error.message; }
@@ -88,21 +116,20 @@ async function publish(next) {
 }
 
 async function run(action) {
-  const controls = [$('disconnect'), $('existing'), ...$('product').querySelectorAll('button')];
+  const controls = [$('disconnect'), $('new-product'), ...$('editor').querySelectorAll('#product-list button, #product input, #product select, #product textarea, #product button')];
   controls.forEach(control => control.disabled = true);
   $('status').textContent = 'Saving…';
   try { await action(); }
   catch (error) { $('status').textContent = error.message; }
   finally {
     controls.forEach(control => control.disabled = false);
-    $('remove').disabled = !$('existing').value;
   }
 }
 
 $('product').addEventListener('submit', event => {
   event.preventDefault();
   run(async () => {
-    const existing = products.find(item => item.id === $('existing').value);
+    const existing = products.find(item => item.id === selectedId);
     const name = $('name').value.trim();
     const category = $('category').value;
     const description = $('description').value.trim();
@@ -117,9 +144,4 @@ $('product').addEventListener('submit', event => {
   });
 });
 
-$('remove').addEventListener('click', () => {
-  if (confirm('Remove this product from the public shop?')) {
-    run(() => publish(products.filter(item => item.id !== $('existing').value)));
-  }
-});
 }
