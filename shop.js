@@ -67,7 +67,7 @@ function updateStyleTip() {
   const image = featuredStyles.find(feature => feature.category === activeCategory && feature.style === option.value);
   detailPhoto.hidden = !image;
   if (image) {
-    detailPhoto.src = 'photos/' + image.file + '.webp';
+    detailPhoto.src = image.photo || 'photos/' + image.file + '.webp';
     detailPhoto.alt = image.alt;
   }
 }
@@ -118,7 +118,7 @@ function renderStyles() {
         button.append(label, title, description);
         if (category !== 'stitching') {
           const price = document.createElement('small');
-          price.textContent = 'Price on request';
+          price.textContent = productPrice(category, style);
           button.append(price);
         }
         button.addEventListener('click', () => openDetails(category, style));
@@ -295,7 +295,7 @@ featuredStyles.forEach(feature => {
   const note = document.createElement('span');
   card.className = 'feature-card';
   card.type = 'button';
-  photo.src = 'photos/' + feature.file + '.webp';
+  photo.src = feature.photo || 'photos/' + feature.file + '.webp';
   photo.alt = feature.alt;
   photo.loading = 'lazy';
   photo.width = 640;

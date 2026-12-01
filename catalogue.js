@@ -93,3 +93,20 @@ const featuredStyles = [
   { category: 'dupattas', style: 'Embroidered dupatta', file: 'embroidered-dupatta', alt: 'Sheer pink dupatta with embroidered flowers', note: 'A light layer with floral detail' },
   { category: 'stitching', style: 'Saree blouse stitching', file: 'blouse-fitting', alt: 'Forest green blouse beside sewing tools', note: 'Choose your neckline, sleeves and fit' }
 ];
+
+const productPrices = new Map();
+for (const product of shopProducts) {
+  if (!Object.hasOwn(collectionData, product.category)) continue;
+  Object.defineProperty(collectionData[product.category].styles, product.name, {
+    value: product.description, enumerable: true, configurable: true, writable: true
+  });
+  productPrices.set(JSON.stringify([product.category, product.name]), product.price);
+  featuredStyles.unshift({
+    category: product.category, style: product.name, photo: product.photo, alt: product.name, note: product.description
+  });
+}
+const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+function productPrice(category, style) {
+  const price = productPrices.get(JSON.stringify([category, style]));
+  return price === undefined ? 'Price on request' : rupees.format(price);
+}

@@ -51,7 +51,7 @@ function renderCart() {
     const name = document.createElement('strong');
     const description = document.createElement('p');
     name.textContent = item.style;
-    description.textContent = item.notes ? 'Price on request · ' + item.notes : 'Price on request';
+    description.textContent = [productPrice(item.category, item.style), item.notes].filter(Boolean).join(' · ');
     details.append(name, description);
 
     const actions = document.createElement('div');
