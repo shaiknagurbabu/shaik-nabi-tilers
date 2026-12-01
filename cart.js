@@ -1,4 +1,4 @@
-const shopWhatsApp = '917330604782';
+const shopWhatsApp = '918317631827';
 const cartStorageKey = 'shaik-nabi-tilers-cart';
 const cartDialog = document.querySelector('#cart');
 const cartItems = document.querySelector('#cart-items');
